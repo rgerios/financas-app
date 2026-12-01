@@ -1,0 +1,29 @@
+{
+  "card": {"name": "Cartão de exemplo", "last4": "0000"},
+  "statement": {"label": "Fatura de exemplo", "ref_month": "2026-11", "year": 2026,
+                "period_start": "2026-10-23", "period_end": "2026-11-20"},
+  "rules": [
+    ["padaria exemplo", "Padaria Exemplo", "Padaria & Doces", true],
+    ["mercado modelo", "Mercado Modelo", "Mercado", true],
+    ["posto ficticio", "Posto Fictício", "Combustível", true],
+    ["restaurante teste", "Restaurante Teste", "Alimentação", true],
+    ["salao demo", "Salão Demo", "Beleza & Bem-estar", false],
+    ["loja amostra", "Loja Amostra", "Compras & Vestuário", true]
+  ],
+  "purchases": [
+    ["23/10", "SALAO DEMO", "CIDADE A", "80,00"],
+    ["25/10", "PADARIA EXEMPLO", "CIDADE A", "25,50"],
+    ["28/10", "MERCADO MODELO", "CIDADE B", "210,30"],
+    ["31/10", "SALAO DEMO", "CIDADE A", "95,00"],
+    ["03/11", "POSTO FICTICIO", "CIDADE B", "150,00"],
+    ["08/11", "RESTAURANTE TESTE", "CIDADE A", "112,40"],
+    ["12/11", "PADARIA EXEMPLO", "CIDADE A", "18,75"],
+    ["20/11", "SALAO DEMO", "CIDADE A", "70,00"]
+  ],
+  "installments": [
+    ["10/07", "LOJA AMOSTRA", "CIDADE B", "100,00", 5, 10],
+    ["10/10", "LOJA AMOSTRA", "CIDADE B", "60,00", 2, 2],
+    ["05/11", "MERCADO MODELO", "CIDADE A", "200,00", 1, 3],
+    ["16/11", "SALAO DEMO", "CIDADE A", "120,00", 1, 2]
+  ]
+}

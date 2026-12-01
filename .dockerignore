@@ -1,0 +1,4 @@
+**/data/
+**/*.db*
+**/*.local.json
+**/__pycache__/
