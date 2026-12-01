@@ -71,6 +71,31 @@ def test_validacoes(client):
         "posted_on": "2026-11-25", "description": "X", "amount": "-1"}).status_code == 422
 
 
+@pytest.mark.parametrize("extra", [
+    {"amount": "0.001"}, {"amount": "10.005"}, {"amount": "1000000.01"},
+    {"posted_on": "2020-01-01"}, {"posted_on": "2027-06-01"},
+    {"kind": "parcela", "inst_number": 1, "inst_total": 100},
+])
+def test_rejeita_valor_e_data_invalidos(client, extra):
+    body = {"posted_on": "2026-11-20", "description": "X", "amount": "10", **extra}
+    assert client.post("/api/transactions", json=body).status_code == 422
+
+
+def test_aceita_limites_e_parcela_antiga(client):
+    base = {"posted_on": "2026-11-20", "description": "X"}
+    for amount in ("0.01", "1000000"):
+        assert client.post("/api/transactions", json={**base, "amount": amount}).status_code == 201
+    old = {**base, "posted_on": "2026-02-11", "amount": "10", "kind": "parcela",
+           "inst_number": 10, "inst_total": 12}
+    assert client.post("/api/transactions", json=old).status_code == 201
+
+
+def test_texto_separa_parcelas_novas(client):
+    first = client.get("/api/xray").json()["insights"][0]["text"]
+    assert "R$ 160,00 vêm de parcelamentos que já estavam em andamento (2)" in first
+    assert "R$ 320,00 são primeiras parcelas (2)" in first
+
+
 def test_ia_ainda_nao_configurada(client):
     provs = {p["name"]: p for p in client.get("/api/analysis/providers").json()}
     assert provs["regras"]["ready"] and not provs["llm"]["ready"]

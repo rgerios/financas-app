@@ -90,7 +90,7 @@ function viewXray() {
       <div class="card kpi"><div class="l">Compras à vista</div><div class="v num">${k.avista_count}</div><div class="s">em ${x.statement.period_days} dias</div></div>
       <div class="card kpi"><div class="l">Ticket médio</div><div class="v num">${fmt.brl(k.avg_ticket)}</div><div class="s">por compra à vista</div></div>
       <div class="card kpi"><div class="l">Média diária</div><div class="v num">${fmt.brl(k.daily_avg)}</div><div class="s">gasto à vista / dia</div></div>
-      <div class="card kpi"><div class="l">Maior compra</div><div class="v num">${fmt.brl(k.biggest.amount)}</div><div class="s">${esc(k.biggest.merchant)} · ${fmt.dm(k.biggest.date)}</div></div>
+      <div class="card kpi"><div class="l">Maior compra</div><div class="v num">${k.biggest ? fmt.brl(k.biggest.amount) : "—"}</div><div class="s">${k.biggest ? `${esc(k.biggest.merchant)} · ${fmt.dm(k.biggest.date)}` : "sem compras à vista"}</div></div>
     </div>
 
     <div class="grid">
@@ -326,9 +326,14 @@ async function route() {
 
 /* ---------- novo lançamento ---------- */
 const dlg = $("#dlg"), form = $("#tx-form");
+/* data de hoje no fuso do navegador (toISOString usaria UTC) */
+function todayLocal() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 function syncKind() { form.classList.toggle("inst-off", form.kind.value !== "parcela"); }
 form.kind.addEventListener("change", syncKind);
-$("#btn-add").addEventListener("click", () => { form.reset(); form.posted_on.value = new Date().toISOString().slice(0, 10); $("#form-error").textContent = ""; syncKind(); dlg.showModal(); });
+$("#btn-add").addEventListener("click", () => { form.reset(); form.posted_on.value = todayLocal(); $("#form-error").textContent = ""; syncKind(); dlg.showModal(); });
 $("#dlg-cancel").addEventListener("click", () => dlg.close());
 form.addEventListener("submit", async (e) => {
   e.preventDefault();

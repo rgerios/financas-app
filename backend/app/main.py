@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal, Optional
@@ -16,6 +16,9 @@ from . import analytics, db
 from .analyzers import REGISTRY, NotConfigured
 from .classify import classify, norm, pretty, strip_installment
 from .seed import seed_if_empty
+
+# folga em torno do ciclo da fatura para a data de um lançamento
+DATE_TOLERANCE = timedelta(days=45)
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -35,11 +38,13 @@ app = FastAPI(title="Finanças · Raio-X", version="0.1.0", lifespan=lifespan)
 class TxIn(BaseModel):
     posted_on: date
     description: str = Field(min_length=1, max_length=120)
-    amount: Decimal = Field(gt=0, description="Valor em reais, ex.: 129.90")
+    amount: Decimal = Field(
+        ge=Decimal("0.01"), le=Decimal("1000000"), decimal_places=2, description="Valor em reais, ex.: 129.90"
+    )
     city: Optional[str] = None
     kind: Literal["avista", "parcela"] = "avista"
-    inst_number: Optional[int] = Field(default=None, ge=1)
-    inst_total: Optional[int] = Field(default=None, ge=1)
+    inst_number: Optional[int] = Field(default=None, ge=1, le=99)
+    inst_total: Optional[int] = Field(default=None, ge=1, le=99)
     category_id: Optional[int] = None
     statement_id: Optional[int] = None
 
@@ -123,6 +128,14 @@ def create_transaction(body: TxIn, con: sqlite3.Connection = Depends(db.get_db))
         raise HTTPException(422, "Parcela exige inst_number e inst_total")
     if body.kind == "parcela" and body.inst_number > body.inst_total:
         raise HTTPException(422, "inst_number não pode exceder inst_total")
+
+    start = date.fromisoformat(st["period_start"]) - DATE_TOLERANCE
+    end = date.fromisoformat(st["period_end"]) + DATE_TOLERANCE
+    if body.kind == "parcela":
+        # a data é a da compra original: pode ser anterior em um mês por parcela já cobrada
+        start -= timedelta(days=31 * (body.inst_number - 1))
+    if not start <= body.posted_on <= end:
+        raise HTTPException(422, f"Data fora da fatura: use entre {start:%d/%m/%Y} e {end:%d/%m/%Y}")
 
     merchant, category_id, source = classify(con, body.description)
     if body.category_id:

@@ -46,12 +46,16 @@ class RulesAnalyzer:
         st = xray["statement"]
         out: list[dict] = []
 
-        # 1. peso do parcelado
+        # 1. peso do parcelado, separando compras novas (parcela 1) das anteriores
         tone = "warn" if k["parcelado_share"] >= 35 else "info"
+        parcelas = [r for r in rows if r["kind"] == "parcela"]
+        novas = [r for r in parcelas if r["inst_number"] == 1]
+        total_novas = sum(r["amount_cents"] for r in novas)
         out.append(_insight(
-            "parcelado_share", tone, f"{k['parcelado_share']:.0f}% da fatura já era compromisso",
-            f"{brl(k['parcelado'])} de {brl(k['total'])} vêm de parcelas de compras anteriores "
-            f"({k['parcela_count']} parcelamentos ativos). Só {brl(k['avista'])} foi decisão deste ciclo.",
+            "parcelado_share", tone, f"{k['parcelado_share']:.0f}% da fatura são parcelas",
+            f"{brl(k['parcelado'])} de {brl(k['total'])}. Desse valor, {brl(k['parcelado'] - total_novas)} "
+            f"vêm de parcelamentos que já estavam em andamento ({len(parcelas) - len(novas)}) e "
+            f"{brl(total_novas)} são primeiras parcelas ({len(novas)}), de compras que entraram agora.",
         ))
 
         # 2. próximo mês já comprometido
