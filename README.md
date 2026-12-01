@@ -17,6 +17,7 @@
 
 - **Visão geral da fatura:** total, compras à vista x parcelas, ticket médio, média diária e maior compra.
 - **Gráficos:** gastos por categoria, dia, dia da semana, estabelecimento e cidade, em SVG/HTML puro.
+- **Várias faturas:** cadastro, importação por CSV com prévia e seletor na tela.
 - **Parcelas:** o que termina agora, o que continua e a projeção dos próximos meses.
 - **Categorização por regras:** palpites marcados para revisão; você pode corrigir e salvar uma regra.
 - **Diagnóstico automático:** observações determinísticas, sem enviar suas transações a serviços de análise.
@@ -80,6 +81,32 @@ docker compose run --rm --build -v "$PWD/backend/data/seed.local.json:/tmp/seed.
 > [!WARNING]
 > O app **não tem autenticação**. O `docker-compose.yml` atual publica a porta 8000 em todas as interfaces. Para uso apenas local, altere o mapeamento para `127.0.0.1:8000:8000`. Não exponha o app à internet.
 
+## 📥 Importando uma nova fatura
+
+Na tela, clique em **+ Nova fatura**, informe o final do cartão, o mês de referência e o ciclo, escolha o CSV e clique em **Conferir**. Nada é gravado até você confirmar.
+
+```csv
+data;descricao;valor;cidade;parcela
+05/12;PADARIA EXEMPLO;25,50;CIDADE A;
+10/11;LOJA AMOSTRA;1.234,56;CIDADE B;2/10
+```
+
+| Coluna | Obrigatória | Formato |
+|---|---|---|
+| `data` | sim | `dd/mm`, `dd/mm/aaaa` ou `aaaa-mm-dd` |
+| `descricao` | sim | texto como aparece na fatura |
+| `valor` | sim | valor positivo: `1.234,56`, `1234,56` ou `1234.56` |
+| `cidade` | não | texto |
+| `parcela` | não | `2/10` ou `2 de 10`; vazio significa à vista |
+
+- Separador `;` ou `,` (com `,`, coloque valores decimais com vírgula entre aspas).
+- Em `dd/mm`, o app usa o ano mais recente que não passe do fim do ciclo. Para compras com mais de um ano, informe o ano.
+- **Tudo ou nada:** se uma linha tiver erro, nenhum lançamento é gravado.
+- Pagamentos e estornos (valores negativos) não são aceitos: remova essas linhas. O total importado não os desconta.
+- Linhas repetidas são mantidas, porque podem ser compras reais.
+- É um formato próprio: o CSV do seu banco pode precisar de ajuste.
+- Para refazer uma importação, exclua a fatura (🗑) e importe de novo. A exclusão apaga os lançamentos dela.
+
 ## 🧱 Arquitetura
 
 ```mermaid
@@ -95,6 +122,7 @@ backend/app/
 ├── main.py            # rotas REST, validações e entrega do front
 ├── analytics.py       # agregações do Raio-X
 ├── analyzers.py       # camada de análise
+├── importer.py        # leitura de CSV
 ├── classify.py        # regras: descrição -> estabelecimento + categoria
 ├── db.py              # conexão SQLite
 ├── schema.sql         # tabelas (valores em centavos)
@@ -116,6 +144,8 @@ tests/                 # testes da API
 | `DELETE` | `/api/transactions/{id}` | Exclui um lançamento |
 | `GET` | `/api/categories` | Lista categorias |
 | `GET` | `/api/statements` | Lista faturas |
+| `POST` | `/api/statements` | Cria fatura, com CSV opcional; `dry_run` só mostra a prévia |
+| `DELETE` | `/api/statements/{id}` | Exclui a fatura e seus lançamentos (nunca a única) |
 | `GET` | `/api/analysis/providers` | Analisadores e status |
 | `POST` | `/api/analysis/{nome}` | Executa um analisador (`regras` ou `llm`) |
 
@@ -138,7 +168,8 @@ Os testes usam um banco temporário e os dados fictícios.
 
 ## 🗺️ Roadmap
 
-- [ ] Importação de faturas (CSV/OFX) e seleção de fatura na tela
+- [x] Importação de faturas por CSV e seleção de fatura na tela
+- [ ] Importação de OFX e do formato de CSV de cada banco
 - [ ] Aprendizado de categoria que cubra variações da descrição
 - [ ] Regras que não casem com pedaços de palavras
 - [ ] Autenticação, versões fixas de dependências e migrações do banco

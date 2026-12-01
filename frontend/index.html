@@ -35,6 +35,9 @@
           <p id="subtitle" class="muted"></p>
         </div>
         <div class="actions">
+          <select id="st-select" class="st-select" aria-label="Fatura"></select>
+          <button class="btn ghost" id="btn-del-st" title="Excluir a fatura selecionada">🗑</button>
+          <button class="btn" id="btn-new-st">+ Nova fatura</button>
           <button class="btn ghost" id="btn-refresh" title="Recarregar dados">↻</button>
           <button class="btn primary" id="btn-add">+ Novo lançamento</button>
         </div>
@@ -68,6 +71,28 @@
       <div class="dlg-actions">
         <button type="button" class="btn ghost" id="dlg-cancel">Cancelar</button>
         <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-st">
+    <form id="st-form">
+      <h3>Nova fatura</h3>
+      <div class="grid2">
+        <label>Final do cartão<input type="text" name="card_last4" required pattern="[0-9]{4}" maxlength="4" inputmode="numeric"></label>
+        <label>Mês de referência<input type="month" name="ref_month" required></label>
+      </div>
+      <div class="grid2">
+        <label>Início do ciclo<input type="date" name="period_start" required></label>
+        <label>Fim do ciclo<input type="date" name="period_end" required></label>
+      </div>
+      <label>Arquivo CSV (opcional)<input type="file" name="file" accept=".csv,text/csv"></label>
+      <p class="muted hint">Colunas: <code>data;descricao;valor;cidade;parcela</code> (cidade e parcela opcionais). Ex.: <code>05/11;PADARIA EXEMPLO;25,50;CIDADE A;</code></p>
+      <div id="st-preview" class="st-preview"></div>
+      <p class="form-error" id="st-error"></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn ghost" id="st-cancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="st-submit">Conferir</button>
       </div>
     </form>
   </dialog>

@@ -41,7 +41,7 @@ def get_statement(con: sqlite3.Connection, statement_id: int | None = None) -> d
     if statement_id:
         row = con.execute(sql + "WHERE s.id = ?", (statement_id,)).fetchone()
     else:
-        row = con.execute(sql + "ORDER BY s.ref_month DESC LIMIT 1").fetchone()
+        row = con.execute(sql + "ORDER BY s.ref_month DESC, s.id DESC LIMIT 1").fetchone()
     return dict(row) if row else None
 
 

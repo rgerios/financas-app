@@ -280,3 +280,12 @@ dialog input:focus, dialog select:focus { border-color: rgba(124,240,201,.5); }
   .pipeline { grid-template-columns: 1fr 1fr; }
   .pipeline div::after { display: none; }
 }
+
+/* faturas */
+.st-select { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; color: var(--text); min-height: 40px; }
+.actions { flex-wrap: wrap; }
+#dlg-st { width: min(560px, 94vw); }
+.hint { font-size: 12px; overflow-wrap: anywhere; }
+.st-preview p { margin: 10px 0 6px; font-size: 13px; }
+.st-preview .scroll { max-height: 220px; overflow: auto; }
+.st-preview table { min-width: 0; font-size: 12.5px; }

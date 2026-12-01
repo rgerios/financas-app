@@ -96,6 +96,60 @@ def test_texto_separa_parcelas_novas(client):
     assert "R$ 320,00 são primeiras parcelas (2)" in first
 
 
+CSV = """data;descricao;valor;cidade;parcela
+05/12;PADARIA EXEMPLO;25,50;CIDADE A;
+10/11;LOJA AMOSTRA;1.234,56;CIDADE B;2/10
+"""
+NOVA = {"card_last4": "0000", "ref_month": "2026-12", "period_start": "2026-11-21", "period_end": "2026-12-20"}
+
+
+def test_previa_nao_grava_e_importacao_grava(client):
+    previa = client.post("/api/statements", json={**NOVA, "csv": CSV, "dry_run": True})
+    assert previa.status_code == 200 and previa.json()["total"] == 126006
+    assert len(client.get("/api/statements").json()) == 1
+
+    r = client.post("/api/statements", json={**NOVA, "csv": CSV})
+    assert r.status_code == 201 and r.json()["count"] == 2
+    k = client.get("/api/xray").json()["kpis"]  # a mais recente vira o padrão
+    assert (k["avista"], k["parcelado"]) == (2550, 123456)
+    assert client.post("/api/statements", json={**NOVA, "csv": CSV}).status_code == 409
+
+    assert client.delete(f"/api/statements/{r.json()['id']}").status_code == 204
+    assert client.get("/api/xray").json()["kpis"]["total"] == 124195
+    only = client.get("/api/statements").json()[0]["id"]
+    assert client.delete(f"/api/statements/{only}").status_code == 409
+
+
+@pytest.mark.parametrize("linha", [
+    "05/12;X;1.234;;", "05/12;X;-10,00;;", "31/02;X;10,00;;", "01/01/2020;X;10,00;;",
+    "05/12;X;10,00;;3/2", "05/12;X;10,00;;abc", "05/12;;10,00;;", "05/12;X;10,00",
+    "05/12;X;0,00;;", '05/12;"X;10,00;;',
+])
+def test_linha_ruim_cancela_tudo(client, linha):
+    csv = f"data;descricao;valor;cidade;parcela\n06/12;OK;1,00;;\n{linha}\n"
+    r = client.post("/api/statements", json={**NOVA, "csv": csv})
+    assert r.status_code == 422 and "linha" in r.json()["detail"].lower()
+    assert len(client.get("/api/statements").json()) == 1
+
+
+def test_formatos_alternativos_e_virada_de_ano(client):
+    csv = '\ufeffData,Descrição,Valor\n28/12,A,"10,50"\n2027-01-05,B,20.25\n'
+    r = client.post("/api/statements", json={
+        "card_last4": "1111", "ref_month": "2027-01", "period_start": "2026-12-21",
+        "period_end": "2027-01-20", "csv": csv, "dry_run": True})
+    assert r.status_code == 200, r.text
+    assert [t["posted_on"] for t in r.json()["rows"]] == ["2026-12-28", "2027-01-05"]
+    assert r.json()["total"] == 3075
+
+
+def test_fatura_vazia_cabecalho_e_periodo(client):
+    assert client.post("/api/statements", json={**NOVA, "csv": "a;b\n1;2"}).status_code == 422
+    assert client.post("/api/statements", json={**NOVA, "period_end": "2026-11-01"}).status_code == 422
+    r = client.post("/api/statements", json=NOVA)
+    assert r.status_code == 201 and r.json()["count"] == 0
+    assert client.get("/api/xray").json()["kpis"]["total"] == 0
+
+
 def test_ia_ainda_nao_configurada(client):
     provs = {p["name"]: p for p in client.get("/api/analysis/providers").json()}
     assert provs["regras"]["ready"] and not provs["llm"]["ready"]

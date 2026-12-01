@@ -1,6 +1,6 @@
 /* App — roteamento por hash, estado simples e renderização por templates. */
 const $ = (s, r = document) => r.querySelector(s);
-const state = { xray: null, cats: [], tx: [], filters: { q: "", kind: "", category_id: "", review: false }, propagate: true };
+const state = { statementId: null, statements: [], xray: null, cats: [], tx: [], filters: { q: "", kind: "", category_id: "", review: false }, propagate: true };
 
 const api = async (path, opts = {}) => {
   const res = await fetch("/api" + path, {
@@ -49,8 +49,16 @@ function countUp(el, to, ms = 900) {
 }
 
 /* ---------- carga ---------- */
+const stQuery = () => (state.statementId ? `?statement_id=${state.statementId}` : "");
 async function load() {
-  const [xray, cats] = await Promise.all([api("/xray"), api("/categories")]);
+  const [xray, cats, statements] = await Promise.all([
+    api("/xray" + stQuery()), api("/categories"), api("/statements"),
+  ]);
+  state.statementId = xray.statement.id;
+  state.statements = statements;
+  $("#st-select").innerHTML = statements.map((s) =>
+    `<option value="${s.id}" ${s.id === state.statementId ? "selected" : ""}>${esc(monthLabel(s.ref_month))} · •••• ${esc(s.last4)}</option>`).join("");
+  $("#btn-del-st").hidden = statements.length < 2;
   state.xray = xray;
   state.cats = cats;
   const s = xray.statement;
@@ -158,6 +166,7 @@ async function fetchTx() {
   if (f.kind) p.set("kind", f.kind);
   if (f.category_id) p.set("category_id", f.category_id);
   if (f.review) p.set("needs_review", "true");
+  if (state.statementId) p.set("statement_id", state.statementId);
   state.tx = await api("/transactions?" + p);
 }
 
@@ -300,7 +309,7 @@ REGISTRY["minha-ia"] = MeuAnalisador()   # → aparece aqui automaticamente</div
     const out = $("#out-" + b.dataset.run);
     out.innerHTML = `<p class="muted">Analisando…</p>`;
     try {
-      const r = await api("/analysis/" + b.dataset.run, { method: "POST" });
+      const r = await api("/analysis/" + b.dataset.run + stQuery(), { method: "POST" });
       out.innerHTML = `<div class="insights">${r.insights.map(insightHtml).join("")}</div>`;
     } catch (e) { out.innerHTML = `<div class="insight warn"><span class="bar"></span><div><b>Indisponível</b><p>${esc(e.message)}</p></div></div>`; }
   }));
@@ -343,6 +352,7 @@ form.addEventListener("submit", async (e) => {
     category_id: f.get("category_id") ? +f.get("category_id") : null,
     inst_number: f.get("inst_number") ? +f.get("inst_number") : null,
     inst_total: f.get("inst_total") ? +f.get("inst_total") : null,
+    statement_id: state.statementId,
   };
   try {
     await api("/transactions", { method: "POST", body });
@@ -354,6 +364,80 @@ form.addEventListener("submit", async (e) => {
   } catch (err) { $("#form-error").textContent = err.message; }
 });
 $("#btn-refresh").addEventListener("click", async () => { await load(); route(); toast("Dados atualizados"); });
+
+/* ---------- faturas ---------- */
+async function switchStatement(id) {
+  state.statementId = id;
+  await load();
+  await route();
+}
+$("#st-select").addEventListener("change", (e) => switchStatement(+e.target.value).catch((err) => toast(err.message, true)));
+$("#btn-del-st").addEventListener("click", async () => {
+  const s = state.statements.find((x) => x.id === state.statementId);
+  if (!s || !confirm(`Excluir "${s.label}" e todos os lançamentos dela? Não dá para desfazer.`)) return;
+  try {
+    await api(`/statements/${s.id}`, { method: "DELETE" });
+    await switchStatement(null);
+    toast("Fatura excluída");
+  } catch (err) { toast(err.message, true); }
+});
+
+const stDlg = $("#dlg-st"), stForm = $("#st-form");
+let stPayload = null, stVersion = 0; // payload já conferido; qualquer alteração o descarta
+function stReset() {
+  stVersion++;
+  stPayload = null;
+  $("#st-preview").innerHTML = "";
+  $("#st-error").textContent = "";
+  $("#st-submit").textContent = "Conferir";
+}
+async function readCsv(file) {
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { return new TextDecoder("windows-1252").decode(buf); } // CSV salvo pelo Excel
+}
+function previewHtml(r) {
+  return `<p><b>${r.count}</b> lançamentos · <b>${fmt.brl(r.total)}</b> · ${r.installments} ${r.installments === 1 ? "parcela" : "parcelas"} · ${r.needs_review} a revisar</p>
+    <div class="scroll"><table>${r.rows.map((t) => `<tr><td>${fmt.dmy(t.posted_on)}</td>
+    <td>${esc(t.merchant)}${t.inst_number ? ` <span class="chip">${t.inst_number}/${t.inst_total}</span>` : ""}<div class="raw">${esc(t.category)}</div></td>
+    <td class="amt">${fmt.brl(t.amount_cents)}</td></tr>`).join("")}</table></div>`;
+}
+$("#btn-new-st").addEventListener("click", () => {
+  stForm.reset();
+  stReset();
+  stForm.card_last4.value = state.xray?.statement.last4 || "";
+  stDlg.showModal();
+});
+$("#st-cancel").addEventListener("click", () => stDlg.close());
+stForm.addEventListener("input", stReset);
+stForm.addEventListener("change", stReset);
+stForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#st-submit");
+  btn.disabled = true;
+  $("#st-error").textContent = "";
+  try {
+    if (stPayload) {
+      const r = await api("/statements", { method: "POST", body: stPayload });
+      stDlg.close();
+      await switchStatement(r.id);
+      toast(`Fatura criada com ${r.count} lançamentos`);
+    } else {
+      const version = stVersion, f = new FormData(stForm), file = stForm.file.files[0];
+      const body = Object.fromEntries(["card_last4", "ref_month", "period_start", "period_end"].map((k) => [k, f.get(k)]));
+      if (file) {
+        if (file.size > 1_000_000) throw new Error("Arquivo maior que 1 MB");
+        body.csv = await readCsv(file);
+      }
+      const r = await api("/statements", { method: "POST", body: { ...body, dry_run: true } });
+      if (version !== stVersion) return; // o formulário mudou durante a conferência
+      stPayload = body;
+      $("#st-preview").innerHTML = previewHtml(r);
+      btn.textContent = file ? "Importar" : "Criar fatura vazia";
+    }
+  } catch (err) { $("#st-error").textContent = err.message; }
+  finally { btn.disabled = false; }
+});
 
 window.addEventListener("hashchange", route);
 document.querySelectorAll("#view-raio-x").forEach((v) => (v.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`));
