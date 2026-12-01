@@ -43,6 +43,7 @@ function toast(msg, err = false) {
   toastT = setTimeout(() => t.classList.remove("show"), 2600);
 }
 function countUp(el, to, ms = 900) {
+  if (Motion.reduced()) ms = 1;
   const t0 = performance.now();
   const step = (t) => {
     const p = Math.min((t - t0) / ms, 1), e = 1 - Math.pow(1 - p, 4);
@@ -335,13 +336,21 @@ async function route() {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + key));
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === key));
   $("#title").textContent = title;
+  if (!Motion.reduced()) Motion.play($("#title"), [{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], 350);
   // controles de fatura de cartão não se aplicam aos extratos
   const bankView = key === "extratos";
   ["#st-select", "#btn-new-st", "#btn-add", "#subtitle", "#cardchip"].forEach((s) => ($(s).style.display = bankView ? "none" : ""));
   $("#btn-del-st").style.display = bankView ? "none" : "";
   tip.hide();
-  try { await fn(); } catch (e) { toast(e.message, true); }
+  const view = $("#view-" + key), mine = ++navigation;
+  view.classList.add("loading"); // evita piscar o conteúdo antigo antes da entrada
+  try {
+    await fn();
+    if (mine === navigation) Motion.enter(view);
+  } catch (e) { toast(e.message, true); }
+  finally { view.classList.remove("loading"); }
 }
+let navigation = 0;
 
 /* ---------- novo lançamento ---------- */
 const dlg = $("#dlg"), form = $("#tx-form");

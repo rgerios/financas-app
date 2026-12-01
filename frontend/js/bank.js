@@ -84,6 +84,7 @@ function bindImport(root) {
       bankState.pending = null; bankState.accountId = r.account_id; bankState.month = "";
       toast(`${r.new_rows} lançamentos importados`);
       await viewBank();
+      Motion.enter($("#view-extratos"));
     } catch (e) { error.textContent = e.message; button.disabled = false; }
   });
 }
@@ -175,8 +176,8 @@ async function viewBank() {
     window.scrollTo(0, scroll);
   };
 
-  $("#bank-account").addEventListener("change", guard(async (e) => { bankState.accountId = +e.target.value; bankState.month = ""; await viewBank(); }));
-  $("#bank-month").addEventListener("change", guard(async (e) => { bankState.month = e.target.value; await viewBank(); }));
+  $("#bank-account").addEventListener("change", guard(async (e) => { bankState.accountId = +e.target.value; bankState.month = ""; await viewBank(); Motion.enter(root); }));
+  $("#bank-month").addEventListener("change", guard(async (e) => { bankState.month = e.target.value; await viewBank(); Motion.enter(root); }));
   root.querySelectorAll("[data-ok]").forEach((b) => b.addEventListener("click", guard(() =>
     save(b.dataset.ok, +root.querySelector(`[data-tx="${b.dataset.ok}"]`).value, true))));
   $("#bank-rows").addEventListener("change", guard(async (e) => {

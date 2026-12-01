@@ -89,8 +89,9 @@ main { padding: 30px 34px 60px; min-width: 0; max-width: 1280px; width: 100%; }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn.ghost { padding: 10px 14px; }
 
-.view { display: none; animation: rise .45s cubic-bezier(.2,.7,.2,1); }
+.view { display: none; }
 .view.active { display: block; }
+.view.loading { opacity: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* ---------- cards ---------- */
@@ -314,3 +315,25 @@ table.mini td { padding: 8px 6px; overflow-wrap: anywhere; }
 .mbar i.income { background: var(--mint); }
 .mbar i.expense { background: var(--violet); }
 .mbar b { text-align: right; }
+
+/* ---------- animações de interface ---------- */
+.auth form, .shell { animation: rise .5s cubic-bezier(.2,.7,.2,1) backwards; }
+dialog[open] { animation: pop .28s cubic-bezier(.2,.7,.2,1); }
+dialog[open]::backdrop { animation: fade .28s ease; }
+#nav a svg { transition: transform .2s ease; }
+#nav a:hover svg { transform: scale(1.14); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.card { transition: border-color .2s ease; }
+.card:hover { border-color: rgba(255,255,255,.17); }
+tbody tr { transition: background-color .15s ease; }
+tbody tr:hover { background: rgba(255,255,255,.025); }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* respeita "Reduzir movimento" do sistema */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
