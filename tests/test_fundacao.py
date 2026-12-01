@@ -15,7 +15,7 @@ def test_toda_rota_da_api_exige_login(client):
     for path, operations in app.openapi()["paths"].items():
         if path in public:
             continue
-        url = path.replace("{tx_id}", "1").replace("{statement_id}", "1").replace("{name}", "regras")
+        url = path.replace("{tx_id}", "1").replace("{statement_id}", "1").replace("{name}", "regras").replace("{import_id}", "1")
         for method in operations:
             assert client.request(method.upper(), url).status_code == 401, (method, url)
             checked += 1

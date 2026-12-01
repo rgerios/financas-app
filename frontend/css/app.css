@@ -297,3 +297,20 @@ dialog input:focus, dialog select:focus { border-color: rgba(124,240,201,.5); }
 .auth label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12.5px; }
 .auth input { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; color: var(--text); outline: none; }
 .auth input:focus { border-color: rgba(124,240,201,.5); }
+
+/* extratos */
+.bank-block { margin-bottom: 16px; }
+.bank-cols { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.bank-cols > * { grid-column: auto !important; min-width: 0; }
+table.mini { min-width: 0; font-size: 13px; }
+table.mini td { padding: 8px 6px; overflow-wrap: anywhere; }
+.scroll.tall { max-height: 420px; overflow: auto; }
+.import-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.mgroup { margin-bottom: 14px; }
+.mbar { display: grid; grid-template-columns: 68px 1fr 120px; gap: 10px; align-items: center; font-size: 12.5px; margin-top: 6px; }
+.mbar .track { height: 10px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
+.mbar i { display: block; height: 100%; }
+.mbar i.income { background: var(--mint); }
+.mbar i.expense { background: var(--violet); }
+.mbar b { text-align: right; }

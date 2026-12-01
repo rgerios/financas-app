@@ -19,6 +19,7 @@
 - **Gráficos:** gastos por categoria, dia, dia da semana, estabelecimento e cidade, em SVG/HTML puro.
 - **Acesso protegido:** senha, sessão com validade e, por padrão, acesso só pelo próprio computador.
 - **Backup e migrações:** o banco é atualizado sem recriar, com cópia automática antes.
+- **Extratos bancários:** importação de CSV de conta corrente e raio-x de entradas, saídas, saldo e recorrências.
 - **Várias faturas:** cadastro, importação por CSV com prévia e seletor na tela.
 - **Parcelas:** o que termina agora, o que continua e a projeção dos próximos meses.
 - **Categorização por regras:** palpites marcados para revisão; você pode corrigir e salvar uma regra.
@@ -147,6 +148,38 @@ data;descricao;valor;cidade;parcela
 - É um formato próprio: o CSV do seu banco pode precisar de ajuste.
 - Para refazer uma importação, exclua a fatura (🗑) e importe de novo. A exclusão apaga os lançamentos dela.
 
+## 🏦 Importando um extrato bancário
+
+Abra a aba **Extratos**, escolha o CSV, confira a prévia e clique em **Importar**.
+
+Layout aceito (valores fictícios; UTF-8 ou Windows-1252):
+
+```text
+ Extrato Conta Corrente 
+Conta ;00001234
+Período ;01/09/2026 a 30/09/2026
+Saldo ;85,00
+
+Data Lançamento;Histórico;Descrição;Valor;Saldo
+02/09/2026;Pix enviado ;Internet Exemplo;-15,00;85,00
+01/09/2026;Pix recebido;Empresa Ficticia;100,00;100,00
+```
+
+**O que é extraído:** conta, data, tipo, nome, valor e saldo. Nas compras no débito com descrição de largura fixa, também a cidade.
+
+**Conferências**
+- O saldo precisa fechar linha a linha. Um arquivo com linha faltando no meio ou valor alterado é recusado. Um corte no início ou no fim pode não ser detectado.
+- O saldo do topo do arquivo é só informativo e pode diferir do último lançamento.
+- Reimportações e períodos sobrepostos não duplicam: a comparação inclui o saldo, então compras idênticas no mesmo dia são mantidas. Se o banco inserir um lançamento retroativo e os saldos mudarem, revise e desfaça a importação se houver duplicatas.
+
+**Como o raio-x calcula**
+- **Confirmar categorias:** a fila agrupa por nome; uma escolha vale para todos e é lembrada nas próximas importações.
+- Marque como **Transferência própria**, **Pagamento de fatura** ou **Investimentos** o que não for receita nem despesa. Essas categorias saem das entradas e saídas (o saldo não muda). **Até revisar, os totais podem estar inflados.**
+- Devoluções de Pix identificadas pelo tipo e pelo sinal abatem o lado original. Nos demais casos, vale o sinal.
+- O extrato e as faturas de cartão são visões separadas; os valores não são somados.
+
+O arquivo é lido pelo navegador e enviado só ao app local. Guarde extratos **fora da pasta do projeto**.
+
 ## 🧱 Arquitetura
 
 ```mermaid
@@ -162,7 +195,9 @@ backend/app/
 ├── main.py            # rotas REST, validações e entrega do front
 ├── analytics.py       # agregações do Raio-X
 ├── analyzers.py       # camada de análise
-├── importer.py        # leitura de CSV
+├── importer.py        # leitura de CSV de fatura
+├── bank_csv.py        # leitura do extrato bancário
+├── bank.py            # rotas e raio-x dos extratos
 ├── classify.py        # regras: descrição -> estabelecimento + categoria
 ├── db.py              # conexão SQLite
 ├── migrations/        # esquema do banco, em versões (valores em centavos)
@@ -194,6 +229,7 @@ Fora a verificação de saúde e a autenticação, as rotas exigem login. A docu
 | `GET` | `/api/statements` | Lista faturas |
 | `POST` | `/api/statements` | Cria fatura, com CSV opcional; `dry_run` só mostra a prévia |
 | `DELETE` | `/api/statements/{id}` | Exclui a fatura e seus lançamentos (nunca a única) |
+| `*` | `/api/bank/...` | Extratos: `import`, `accounts`, `imports`, `xray`, `transactions`, `pending` |
 | `GET` | `/api/analysis/providers` | Analisadores e status |
 | `POST` | `/api/analysis/{nome}` | Executa um analisador (`regras` ou `llm`) |
 
@@ -223,7 +259,8 @@ Para mudar o banco, crie `migrations/NNN_nome.sql` com o próximo número. Não 
 - [ ] Aprendizado de categoria que cubra variações da descrição
 - [ ] Regras que não casem com pedaços de palavras
 - [x] Autenticação, versões fixas de dependências, migrações e backup
-- [ ] Extratos bancários (OFX/CSV) e raio-x de entradas e saídas
+- [x] Extrato bancário em CSV e raio-x de entradas e saídas
+- [ ] Extratos em OFX e layouts de outros bancos
 - [ ] Simulador de investimentos
 - [ ] Acompanhamento da bolsa
 - [ ] Análise por IA, com filtragem de dados pessoais antes do envio

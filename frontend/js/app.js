@@ -324,6 +324,7 @@ const ROUTES = {
   "raio-x": ["Raio-X", viewXray],
   transacoes: ["Transações", viewTx],
   parcelas: ["Parcelas", viewParcelas],
+  extratos: ["Extratos", () => viewBank()],
   ia: ["Análise IA", viewIA],
 };
 async function route() {
@@ -334,6 +335,10 @@ async function route() {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + key));
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === key));
   $("#title").textContent = title;
+  // controles de fatura de cartão não se aplicam aos extratos
+  const bankView = key === "extratos";
+  ["#st-select", "#btn-new-st", "#btn-add", "#subtitle", "#cardchip"].forEach((s) => ($(s).style.display = bankView ? "none" : ""));
+  $("#btn-del-st").style.display = bankView ? "none" : "";
   tip.hide();
   try { await fn(); } catch (e) { toast(e.message, true); }
 }

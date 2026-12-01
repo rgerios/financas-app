@@ -6,3 +6,6 @@ backend/data/
 *.local.json
 .env
 .DS_Store
+# extratos bancários nunca vão para o Git
+Extrato*.csv
+*.ofx

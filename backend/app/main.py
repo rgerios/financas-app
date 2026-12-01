@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from . import analytics, auth, db, security
+from . import analytics, auth, bank, db, security
 from .analyzers import REGISTRY, NotConfigured
 from .classify import classify, norm, strip_installment
 from .importer import parse_csv
@@ -33,9 +33,10 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Finanças · Raio-X", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Finanças · Raio-X", version="0.3.0", lifespan=lifespan)
 security.install(app)
 app.include_router(auth.router)
+app.include_router(bank.router)
 
 # scope="function": o commit acontece antes de a resposta ser enviada
 DB = Depends(db.get_db, scope="function")
