@@ -17,35 +17,50 @@
 
 - **Visão geral da fatura:** total, compras à vista x parcelas, ticket médio, média diária e maior compra.
 - **Gráficos:** gastos por categoria, dia, dia da semana, estabelecimento e cidade, em SVG/HTML puro.
+- **Acesso protegido:** senha, sessão com validade e, por padrão, acesso só pelo próprio computador.
+- **Backup e migrações:** o banco é atualizado sem recriar, com cópia automática antes.
 - **Várias faturas:** cadastro, importação por CSV com prévia e seletor na tela.
 - **Parcelas:** o que termina agora, o que continua e a projeção dos próximos meses.
 - **Categorização por regras:** palpites marcados para revisão; você pode corrigir e salvar uma regra.
 - **Diagnóstico automático:** observações determinísticas, sem enviar suas transações a serviços de análise.
 - **Pronto para expandir:** camada plugável para analisadores. A análise por IA **ainda não está implementada**.
 
-## 🚀 Começando
+## 🚀 Começando (Docker)
 
-Requer Python 3.9 ou mais recente.
+Você só precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto.
 
 ```bash
 git clone git@github.com:rgerios/financas-app.git
 cd financas-app
+docker compose up -d --build
+```
+
+Abra **http://localhost:8000** e crie sua senha. Pronto.
+
+| Quero | Comando |
+|---|---|
+| Subir ou atualizar | `docker compose up -d --build` |
+| Parar | `docker compose down` |
+| Ver os logs | `docker compose logs -f` |
+| Fazer backup | `docker compose exec app python -m app.manage backup` |
+| Usar outra porta | `PORT=8080 docker compose up -d` |
+
+Seus dados ficam na pasta `backend/data/` do computador e continuam lá após `docker compose down`. O app volta sozinho quando o Docker reinicia, a menos que você o tenha parado.
+
+Sem dados próprios, ele começa com **dados fictícios**. No Linux, informe seu usuário: `FINANCAS_UID=$(id -u) FINANCAS_GID=$(id -g) docker compose up -d --build`.
+
+<details>
+<summary><b>Rodar sem Docker (Python 3.9+)</b></summary>
+
+```bash
 ./run.sh
 ```
 
-| Endereço | O que é |
-|---|---|
-| http://localhost:8000 | Aplicação |
-| http://localhost:8000/docs | Documentação interativa da API |
+Use **uma forma de cada vez**: não rode `./run.sh` e o Docker juntos, pois usam o mesmo banco.
 
-Na primeira execução, o app cria o ambiente virtual, instala as dependências e carrega **dados fictícios**.
-Para usar outra porta: `PORT=8080 ./run.sh`.
+</details>
 
-### Com Docker
-
-```bash
-docker compose up --build
-```
+A documentação interativa da API fica em http://localhost:8000/docs (após o login).
 
 ## 🔐 Usando seus próprios dados
 
@@ -69,17 +84,42 @@ docker compose up --build
 - A carga acontece **só com o banco vazio**. Se o app já rodou com os dados de exemplo, pare o app e remova o banco (`backend/data/financas.db` e os arquivos `-wal` e `-shm`, se existirem). Isso apaga o que foi cadastrado nele.
 - A variável `FINANCAS_SEED` permite apontar para outro arquivo de carga, e `FINANCAS_DB`, para outro banco.
 
-No Docker, copie o arquivo para o volume antes da primeira subida:
-
-```bash
-docker compose run --rm --build -v "$PWD/backend/data/seed.local.json:/tmp/seed.json:ro" app cp /tmp/seed.json /data/seed.local.json
-```
-
 > [!IMPORTANT]
 > `backend/data/` fica fora do Git e da imagem Docker. **Faça backup do arquivo de carga e do banco.**
 
-> [!WARNING]
-> O app **não tem autenticação**. O `docker-compose.yml` atual publica a porta 8000 em todas as interfaces. Para uso apenas local, altere o mapeamento para `127.0.0.1:8000:8000`. Não exponha o app à internet.
+## 🛡️ Segurança
+
+- Na **primeira visita**, o app pede para criar a senha (mínimo de 10 caracteres). Faça isso logo após a primeira execução: quem acessar antes pode criá-la.
+- A senha é guardada como hash PBKDF2-SHA256. A sessão dura 12 horas.
+- Após 5 tentativas de login sem sucesso, novas tentativas ficam bloqueadas por 1 minuto.
+- `./run.sh` e o Docker Compose publicam o app **só em `localhost`**. Há também validação de `Host` e de origem. Para outros nomes, use `FINANCAS_HOSTS`.
+- O app **não está preparado para a internet**: não há HTTPS nem usuários múltiplos.
+- O banco e os backups **não são criptografados**. A senha protege o acesso pela tela e pela API, não os arquivos. Ative o FileVault no Mac.
+
+Esqueceu a senha? Rode `docker compose exec app python -m app.manage reset-password` (sem Docker: `./manage.sh reset-password`) e abra o app em seguida para criar outra.
+
+## 💾 Backup e restauração
+
+Com Docker:
+
+```bash
+docker compose exec app python -m app.manage backup     # com o app no ar
+docker compose exec app python -m app.manage backups    # lista as cópias
+```
+
+Para restaurar, pare o app, restaure e suba de novo (troque `NOME.db`):
+
+```bash
+docker compose down
+docker compose run --rm app python -m app.manage restore /data/backups/NOME.db
+docker compose up -d
+```
+
+Sem Docker, use `./manage.sh backup`, `backups` e `restore CAMINHO.db`.
+
+- As cópias ficam em `backend/data/backups/`. **No mesmo disco, elas não protegem contra perda ou formatação do Mac:** copie para outro lugar seguro.
+- Não há backup agendado nem limpeza de cópias antigas. Uma cópia automática é feita antes de migrar o banco e antes de restaurar.
+- A restauração também traz de volta a senha da época do backup e encerra as sessões.
 
 ## 📥 Importando uma nova fatura
 
@@ -125,7 +165,12 @@ backend/app/
 ├── importer.py        # leitura de CSV
 ├── classify.py        # regras: descrição -> estabelecimento + categoria
 ├── db.py              # conexão SQLite
-├── schema.sql         # tabelas (valores em centavos)
+├── migrations/        # esquema do banco, em versões (valores em centavos)
+├── migrate.py         # aplica as migrações
+├── auth.py            # senha e sessões
+├── security.py        # exigência de login e proteções HTTP
+├── backup.py          # backup e restauração
+├── manage.py          # comandos de manutenção
 ├── seed.py            # categorias e carga inicial
 └── seed.example.json  # dados fictícios
 frontend/              # index.html, css/ e js/
@@ -134,9 +179,12 @@ tests/                 # testes da API
 
 ## 🔌 API
 
+Fora a verificação de saúde e a autenticação, as rotas exigem login. A documentação em `/docs` também: entre no app antes. Chamadas de escrita feitas pelo `/docs` usam o mesmo cookie.
+
 | Método | Rota | Uso |
 |---|---|---|
-| `GET` | `/api/health` | Verificação de saúde |
+| `GET` | `/api/health` | Verificação de saúde (pública) |
+| `GET` / `POST` | `/api/auth/status`, `setup`, `login`, `logout` | Autenticação |
 | `GET` | `/api/xray` | Indicadores, séries, parcelas e observações |
 | `GET` | `/api/transactions` | Lista com filtros `q`, `kind`, `category_id` e `needs_review` |
 | `POST` | `/api/transactions` | Cria um lançamento |
@@ -160,11 +208,13 @@ tests/                 # testes da API
 Com o ambiente criado pelo `./run.sh`:
 
 ```bash
-.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pip install -r requirements-dev.txt -c constraints.txt
 .venv/bin/python -m pytest
 ```
 
-Os testes usam um banco temporário e os dados fictícios.
+Os testes usam um banco temporário e os dados fictícios. O GitHub Actions os executa em Python 3.9 e 3.12.
+
+Para mudar o banco, crie `migrations/NNN_nome.sql` com o próximo número. Não edite migrações já publicadas.
 
 ## 🗺️ Roadmap
 
@@ -172,7 +222,10 @@ Os testes usam um banco temporário e os dados fictícios.
 - [ ] Importação de OFX e do formato de CSV de cada banco
 - [ ] Aprendizado de categoria que cubra variações da descrição
 - [ ] Regras que não casem com pedaços de palavras
-- [ ] Autenticação, versões fixas de dependências e migrações do banco
+- [x] Autenticação, versões fixas de dependências, migrações e backup
+- [ ] Extratos bancários (OFX/CSV) e raio-x de entradas e saídas
+- [ ] Simulador de investimentos
+- [ ] Acompanhamento da bolsa
 - [ ] Análise por IA, com filtragem de dados pessoais antes do envio
 
 ## 🧩 Criando um analisador

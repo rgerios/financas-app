@@ -8,6 +8,10 @@ const api = async (path, opts = {}) => {
     ...opts,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
+  if (res.status === 401 && !path.startsWith("/auth/")) {
+    location.reload(); // sessão expirou: recarrega, limpando os dados da tela, e pede login
+    return new Promise(() => {});
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -323,6 +327,7 @@ const ROUTES = {
   ia: ["Análise IA", viewIA],
 };
 async function route() {
+  if ($(".shell").hidden) return;
   const name = (location.hash.replace("#/", "") || "raio-x");
   const [title, fn] = ROUTES[name] || ROUTES["raio-x"];
   const key = ROUTES[name] ? name : "raio-x";
@@ -441,4 +446,46 @@ stForm.addEventListener("submit", async (e) => {
 
 window.addEventListener("hashchange", route);
 document.querySelectorAll("#view-raio-x").forEach((v) => (v.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`));
-load().then(route).catch((e) => toast(e.message, true));
+/* ---------- login ---------- */
+const authBox = $("#auth"), authForm = $("#auth-form");
+let creating = false;
+
+function showAuth(configured) {
+  creating = !configured;
+  $("#auth-title").textContent = creating ? "Crie sua senha" : "Entrar";
+  $("#auth-hint").textContent = creating ? "Mínimo de 10 caracteres. Guarde no seu gerenciador de senhas." : "";
+  $("#auth-confirm").hidden = !creating;
+  authForm.confirm.required = creating;
+  authForm.password.minLength = creating ? 10 : 1;
+  authForm.password.autocomplete = creating ? "new-password" : "current-password";
+  authBox.hidden = false;
+  authForm.password.focus();
+}
+
+async function startApp() {
+  authBox.hidden = true;
+  $(".shell").hidden = false;
+  await load();
+  await route();
+}
+
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const password = authForm.password.value, error = $("#auth-error");
+  error.textContent = "";
+  if (creating && password !== authForm.confirm.value) { error.textContent = "As senhas não conferem"; return; }
+  try {
+    await api(creating ? "/auth/setup" : "/auth/login", { method: "POST", body: { password } });
+    authForm.reset();
+    await startApp();
+  } catch (err) { error.textContent = err.message; }
+});
+
+$("#btn-logout").addEventListener("click", async () => {
+  try { await api("/auth/logout", { method: "POST" }); location.reload(); }
+  catch (err) { toast(err.message, true); }
+});
+
+api("/auth/status")
+  .then((s) => (s.authenticated ? startApp() : showAuth(s.configured)))
+  .catch((e) => toast(e.message, true));

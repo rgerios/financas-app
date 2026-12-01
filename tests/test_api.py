@@ -8,15 +8,22 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 
+PASSWORD = "senha-de-teste-123"
+
+
 @pytest.fixture()
 def client(monkeypatch):
     tmp = tempfile.mkdtemp()
     monkeypatch.setenv("FINANCAS_DB", os.path.join(tmp, "t.db"))
     monkeypatch.setenv("FINANCAS_SEED", str(Path(__file__).resolve().parents[1] / "backend/app/seed.example.json"))
     from fastapi.testclient import TestClient
+    from app import auth
     from app.main import app
 
-    with TestClient(app) as c:
+    monkeypatch.setattr(auth, "ITERATIONS", 1000)  # só para os testes ficarem rápidos
+    auth.reset_attempts()
+    with TestClient(app, base_url="http://localhost") as c:
+        assert c.post("/api/auth/setup", json={"password": PASSWORD}).status_code == 204
         yield c
 
 

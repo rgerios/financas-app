@@ -289,3 +289,11 @@ dialog input:focus, dialog select:focus { border-color: rgba(124,240,201,.5); }
 .st-preview p { margin: 10px 0 6px; font-size: 13px; }
 .st-preview .scroll { max-height: 220px; overflow: auto; }
 .st-preview table { min-width: 0; font-size: 12.5px; }
+
+/* login */
+[hidden] { display: none !important; }
+.auth { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.auth form { width: min(380px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.auth label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.auth input { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; color: var(--text); outline: none; }
+.auth input:focus { border-color: rgba(124,240,201,.5); }

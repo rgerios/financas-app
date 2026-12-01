@@ -12,10 +12,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from . import analytics, db
+from . import analytics, auth, db, security
 from .analyzers import REGISTRY, NotConfigured
 from .classify import classify, norm, strip_installment
 from .importer import parse_csv
+from .migrate import migrate
 from .seed import seed_if_empty
 
 # folga em torno do ciclo da fatura para a data de um lançamento
@@ -27,12 +28,17 @@ FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     with db.session() as con:
-        db.init_schema(con)
+        migrate(con)
         seed_if_empty(con)
     yield
 
 
-app = FastAPI(title="Finanças · Raio-X", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Finanças · Raio-X", version="0.2.0", lifespan=lifespan)
+security.install(app)
+app.include_router(auth.router)
+
+# scope="function": o commit acontece antes de a resposta ser enviada
+DB = Depends(db.get_db, scope="function")
 
 
 # ---------- modelos ----------
@@ -106,7 +112,7 @@ def health():
 
 
 @app.get("/api/statements")
-def statements(con: sqlite3.Connection = Depends(db.get_db)):
+def statements(con: sqlite3.Connection = DB):
     rows = con.execute(
         "SELECT s.id, s.label, s.ref_month, s.period_start, s.period_end, c.last4 "
         "FROM statements s JOIN cards c ON c.id = s.card_id ORDER BY s.ref_month DESC"
@@ -115,7 +121,7 @@ def statements(con: sqlite3.Connection = Depends(db.get_db)):
 
 
 @app.post("/api/statements")
-def create_statement(body: StatementIn, con: sqlite3.Connection = Depends(db.get_db)):
+def create_statement(body: StatementIn, con: sqlite3.Connection = DB):
     """Cria uma fatura, opcionalmente com os lançamentos de um CSV. Tudo ou nada."""
     if body.period_end < body.period_start:
         raise HTTPException(422, "O fim do ciclo é anterior ao início")
@@ -177,7 +183,7 @@ def create_statement(body: StatementIn, con: sqlite3.Connection = Depends(db.get
 
 
 @app.delete("/api/statements/{statement_id}", status_code=204)
-def delete_statement(statement_id: int, con: sqlite3.Connection = Depends(db.get_db)):
+def delete_statement(statement_id: int, con: sqlite3.Connection = DB):
     if not con.execute("SELECT 1 FROM statements WHERE id = ?", (statement_id,)).fetchone():
         raise HTTPException(404, "Fatura não encontrada")
     if con.execute("SELECT COUNT(*) FROM statements").fetchone()[0] == 1:
@@ -187,13 +193,13 @@ def delete_statement(statement_id: int, con: sqlite3.Connection = Depends(db.get
 
 
 @app.get("/api/categories")
-def categories(con: sqlite3.Connection = Depends(db.get_db)):
+def categories(con: sqlite3.Connection = DB):
     return [dict(r) for r in con.execute("SELECT id, name, color FROM categories ORDER BY name")]
 
 
 # ---------- raio-x ----------
 @app.get("/api/xray")
-def xray(statement_id: Optional[int] = None, con: sqlite3.Connection = Depends(db.get_db)):
+def xray(statement_id: Optional[int] = None, con: sqlite3.Connection = DB):
     data = analytics.xray(con, statement_id)
     if data is None:
         raise HTTPException(404, "Nenhuma fatura cadastrada")
@@ -209,7 +215,7 @@ def list_transactions(
     category_id: Optional[int] = None,
     needs_review: bool = False,
     limit: int = Query(500, le=2000),
-    con: sqlite3.Connection = Depends(db.get_db),
+    con: sqlite3.Connection = DB,
 ):
     st = analytics.get_statement(con, statement_id)
     if not st:
@@ -236,7 +242,7 @@ def _get_tx(con: sqlite3.Connection, tx_id: int) -> dict:
 
 
 @app.post("/api/transactions", status_code=201)
-def create_transaction(body: TxIn, con: sqlite3.Connection = Depends(db.get_db)):
+def create_transaction(body: TxIn, con: sqlite3.Connection = DB):
     st = analytics.get_statement(con, body.statement_id)
     if not st:
         raise HTTPException(404, "Fatura não encontrada")
@@ -253,7 +259,7 @@ def create_transaction(body: TxIn, con: sqlite3.Connection = Depends(db.get_db))
 
 
 @app.patch("/api/transactions/{tx_id}")
-def patch_transaction(tx_id: int, body: TxPatch, con: sqlite3.Connection = Depends(db.get_db)):
+def patch_transaction(tx_id: int, body: TxPatch, con: sqlite3.Connection = DB):
     tx = _get_tx(con, tx_id)
     if body.notes is not None:
         con.execute("UPDATE transactions SET notes = ? WHERE id = ?", (body.notes, tx_id))
@@ -281,7 +287,7 @@ def patch_transaction(tx_id: int, body: TxPatch, con: sqlite3.Connection = Depen
 
 
 @app.delete("/api/transactions/{tx_id}", status_code=204)
-def delete_transaction(tx_id: int, con: sqlite3.Connection = Depends(db.get_db)):
+def delete_transaction(tx_id: int, con: sqlite3.Connection = DB):
     _get_tx(con, tx_id)
     con.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
 
@@ -297,7 +303,7 @@ def providers():
 
 
 @app.post("/api/analysis/{name}")
-def run_analysis(name: str, statement_id: Optional[int] = None, con: sqlite3.Connection = Depends(db.get_db)):
+def run_analysis(name: str, statement_id: Optional[int] = None, con: sqlite3.Connection = DB):
     analyzer = REGISTRY.get(name)
     if not analyzer:
         raise HTTPException(404, f"Analisador '{name}' não existe")

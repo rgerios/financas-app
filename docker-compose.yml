@@ -1,7 +1,10 @@
+# Subir: docker compose up -d --build     Parar: docker compose down
 services:
   app:
     build: .
-    ports: ["8000:8000"]
-    volumes: ["financas-data:/data"]
-volumes:
-  financas-data:
+    image: financas-app
+    ports: ["127.0.0.1:${PORT:-8000}:8000"]  # só este computador
+    volumes: ["./backend/data:/data"]        # banco, backups e seed.local.json ficam no seu computador
+    # no Linux, use o seu usuário: FINANCAS_UID=$(id -u) FINANCAS_GID=$(id -g) docker compose up -d
+    user: "${FINANCAS_UID:-10001}:${FINANCAS_GID:-10001}"
+    restart: unless-stopped

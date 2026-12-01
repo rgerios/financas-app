@@ -13,7 +13,18 @@
 <body>
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <div class="shell">
+  <div id="auth" class="auth" hidden>
+    <form id="auth-form" class="card">
+      <h2 id="auth-title">Entrar</h2>
+      <p id="auth-hint" class="muted"></p>
+      <label>Senha<input type="password" name="password" required maxlength="128"></label>
+      <label id="auth-confirm">Repita a senha<input type="password" name="confirm" maxlength="128" autocomplete="new-password"></label>
+      <p class="form-error" id="auth-error"></p>
+      <button type="submit" class="btn primary">Continuar</button>
+    </form>
+  </div>
+
+  <div class="shell" hidden>
     <aside class="side">
       <div class="brand">
         <span class="logo"><svg viewBox="0 0 24 24"><path d="M5 16l4.5-5.5 3.5 2.8L19 6" /></svg></span>
@@ -39,6 +50,7 @@
           <button class="btn ghost" id="btn-del-st" title="Excluir a fatura selecionada">🗑</button>
           <button class="btn" id="btn-new-st">+ Nova fatura</button>
           <button class="btn ghost" id="btn-refresh" title="Recarregar dados">↻</button>
+          <button class="btn ghost" id="btn-logout">Sair</button>
           <button class="btn primary" id="btn-add">+ Novo lançamento</button>
         </div>
       </header>

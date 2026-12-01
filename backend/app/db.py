@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-SCHEMA_PATH = BASE_DIR / "schema.sql"
 
 
 def db_path() -> Path:
@@ -16,8 +15,11 @@ def db_path() -> Path:
 
 def connect() -> sqlite3.Connection:
     path = db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    new = not path.exists()
     con = sqlite3.connect(path, check_same_thread=False)
+    if new:
+        path.chmod(0o600)  # só o dono lê
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL")
@@ -41,7 +43,3 @@ def get_db():
     """Dependência do FastAPI: uma conexão por requisição."""
     with session() as con:
         yield con
-
-
-def init_schema(con: sqlite3.Connection) -> None:
-    con.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
